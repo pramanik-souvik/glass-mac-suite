@@ -62,9 +62,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         log(hotKey == nil ? "hotkey registration FAILED" : "hotkey registered (option-space)")
         // Test hook: `post local.glassbar.toggle` distributed notification toggles the bar.
-        DistributedNotificationCenter.default().addObserver(forName: Notification.Name("local.glassbar.toggle"), object: nil, queue: .main) { [weak self] _ in
+        DistributedNotificationCenter.default().addObserver(forName: Notification.Name("local.glassbar.toggle"), object: nil, queue: .main) { [weak self] n in
             log("toggle via notification")
             self?.toggle()
+            // Optional object: text to type into the bar (used for README screenshots).
+            if let q = n.object as? String, !q.isEmpty { self?.engine.query = q }
         }
 
         // ⌘↩ for the alternate action (a text field doesn't report it as a separate command).

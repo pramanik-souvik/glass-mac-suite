@@ -10,6 +10,11 @@ Three small native macOS apps built around the Liquid Glass look of macOS 26 and
 
 ## Notch Hub
 
+<p align="center">
+  <img src="docs/screenshots/notchhub-system.png" width="49%" alt="Notch Hub, System tab">
+  <img src="docs/screenshots/notchhub-focus.png" width="49%" alt="Notch Hub, Focus tab">
+</p>
+
 - **Now Playing:** artwork and controls for Music and Spotify, with a small equalizer beside the notch while music plays.
 - **Shelf:** drag files onto the notch to hold them, then drag them out later. AirDrop and Show in Finder buttons included.
 - **Clipboard:** your last 20 copies (text, links, images, files). Kept in memory only; items marked concealed by password managers are skipped.
@@ -18,6 +23,8 @@ Three small native macOS apps built around the Liquid Glass look of macOS 26 and
 - **Claude:** Claude Code usage from `~/.claude/projects` logs: today's stats, a 7-day chart and live sessions. The 5-hour and weekly limit rings need a Claude Code status line script that writes `rate_limits` to `~/.claude/notch-limits.json`.
 
 ## Glass Bar
+
+<p align="center"><img src="docs/screenshots/glassbar.png" width="80%" alt="Glass Bar converting 50 USD to INR"></p>
 
 Press **⌥Space** and type:
 
@@ -30,6 +37,8 @@ Actions that are hard to undo need ↩ pressed twice.
 
 ## Core
 
+<p align="center"><img src="docs/screenshots/core.png" width="400" alt="Core in Code &amp; Write mode"></p>
+
 Click an app to open it; right-click for Hide, Quit, Show in Finder or Remove. Add apps with the **+** slot or by dragging them onto the core. Right-click the centre for colour, size and mode. The rings only animate while the pointer is over the widget, so it uses almost no CPU when idle.
 
 **Modes:** switch with **⌃⌥1 / ⌃⌥2 / ⌃⌥3**, from Glass Bar, or from Core's right-click menu.
@@ -41,6 +50,8 @@ Click an app to open it; right-click for Hide, Quit, Show in Finder or Remove. A
 | Code & Write | Arc Blue | Hides Discord, WhatsApp, Music and Photos |
 
 Switching never opens apps. Each mode keeps its own set of apps around the core and sets its own wallpaper from `~/Pictures/Wallpapers/` (`studying.jpg`, `chilling.png`, `coding-writing.jpg`). Wallpapers aren't included; use your own images with those names. To change what each mode hides or locks, edit `CoreLauncher/Sources/Modes.swift`.
+
+Screenshots are from a MacBook running macOS 27.
 
 ## Install
 

@@ -62,6 +62,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         claude.refresh()
         claudeTimer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in self?.claude.refresh() }
         hoverTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in self?.tick() }
+        // Demo hook: post `local.notchhub.peek` with a tab name (music, shelf, clipboard, timer, system, claude)
+        // to open that tab for 8 seconds without hovering. Used for README screenshots.
+        DistributedNotificationCenter.default().addObserver(forName: Notification.Name("local.notchhub.peek"), object: nil, queue: .main) { [weak self] n in
+            guard let self else { return }
+            if let raw = n.object as? String, let t = Tab(rawValue: raw) { self.state.tab = t }
+            self.setExpanded(true)
+            self.peekUntil = Date().addingTimeInterval(8)
+        }
     }
 
     @objc private func layout() {
