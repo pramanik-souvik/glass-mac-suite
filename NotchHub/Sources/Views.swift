@@ -402,7 +402,7 @@ struct NowPlayingView: View {
                     Text([media.artist, media.album].filter { !$0.isEmpty }.joined(separator: " — "))
                         .font(.system(size: 12)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                     Spacer(minLength: 6)
-                    TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                    if media.duration > 0 { TimelineView(.periodic(from: .now, by: 1)) { ctx in
                         let pos = media.currentPosition(ctx.date)
                         VStack(spacing: 4) {
                             GeometryReader { g in
@@ -419,7 +419,7 @@ struct NowPlayingView: View {
                             }
                             .font(.system(size: 9.5, weight: .medium)).monospacedDigit().foregroundStyle(.white.opacity(0.45))
                         }
-                    }
+                    } }  // no position known (e.g. Spotify web): skip the progress row
                     HStack(spacing: 30) {
                         Button(action: media.previous) { Image(systemName: "backward.fill") }.buttonStyle(IconButtonStyle(size: 16))
                         Button(action: media.playPause) {
