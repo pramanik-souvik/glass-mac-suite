@@ -141,8 +141,15 @@ final class MediaModel: ObservableObject {
         guard let s = source else { return }
         queue.async { [weak self] in
             if s == .web {
-                let code = verb == "playpause" ? 2 : verb == "next track" ? 4 : 5
-                _ = Self.nowPlaying(["NP_MODE": "cmd", "NP_CMD": "\(code)"])
+                let id = verb == "playpause" ? "control-button-playpause" : verb == "next track" ? "control-button-skip-forward" : "control-button-skip-back"
+                if Self.webJS("(() => { const b = document.querySelector('[data-testid=\(id)]'); if (!b) return 'none'; b.click(); return 'ok'; })()") != "ok" {
+                    // Chrome's "Allow JavaScript from Apple Events" is off: bring Spotify forward instead.
+                    let app = URL(fileURLWithPath: NSHomeDirectory() + "/Applications/Chrome Apps.localized/Spotify.app")
+                    DispatchQueue.main.async {
+                        if FileManager.default.fileExists(atPath: app.path) { NSWorkspace.shared.openApplication(at: app, configuration: .init()) }
+                        else { NSWorkspace.shared.open(URL(string: "https://open.spotify.com")!) }
+                    }
+                }
             } else {
                 _ = Self.run("tell application \"\(s.rawValue)\" to \(verb)")
             }
@@ -215,6 +222,7 @@ final class MediaModel: ObservableObject {
 
     /// Song and artist come from the Spotify tab's title ("Song • Artist"), play state from macOS Now Playing.
     private static func webQuery() -> Query? {
+        if let q = webQueryJS() { return q }
         let script = """
         tell application "Google Chrome"
           repeat with w in windows
@@ -234,6 +242,50 @@ final class MediaModel: ObservableObject {
         q.state = nowPlaying(["NP_MODE": "playing"]) == "1" ? "playing" : "paused"
         q.artURL = webArtworkURL(title: q.title, artist: q.artist)
         return q
+    }
+
+    /// Full state straight from the Spotify page. Needs Chrome's View → Developer → Allow JavaScript from Apple Events.
+    private static func webQueryJS() -> Query? {
+        let js = """
+        (() => { const m = navigator.mediaSession && navigator.mediaSession.metadata;
+          const q = s => { const e = document.querySelector('[data-testid=' + s + ']'); return e ? e.textContent : ''; };
+          const b = document.querySelector('[data-testid=control-button-playpause]');
+          const art = m && m.artwork && m.artwork.length ? m.artwork[m.artwork.length - 1].src : '';
+          return JSON.stringify({ t: m ? m.title : '', a: m ? m.artist : '', al: m ? m.album : '', art: art,
+            ps: navigator.mediaSession ? navigator.mediaSession.playbackState : '', label: b ? (b.getAttribute('aria-label') || '') : '',
+            pos: q('playback-position'), dur: q('playback-duration') }); })()
+        """
+        guard let out = webJS(js), let d = out.data(using: .utf8),
+              let j = try? JSONSerialization.jsonObject(with: d) as? [String: String] else { return nil }
+        var q = Query()
+        guard let t = j["t"], !t.isEmpty else { return q }
+        q.title = t; q.artist = j["a"] ?? ""; q.album = j["al"] ?? ""; q.artURL = j["art"] ?? ""
+        let playing = j["ps"] == "playing" || j["label"]?.lowercased() == "pause"
+        q.state = playing ? "playing" : "paused"
+        q.position = seconds(j["pos"] ?? "")
+        let dur = j["dur"] ?? ""
+        q.duration = dur.hasPrefix("-") ? q.position + seconds(String(dur.dropFirst())) : seconds(dur)
+        return q
+    }
+
+    /// "3:07" or "1:02:03" → seconds.
+    private static func seconds(_ s: String) -> Double {
+        s.split(separator: ":").reduce(0) { $0 * 60 + (Double($1.trimmingCharacters(in: .whitespaces)) ?? 0) }
+    }
+
+    /// Runs JavaScript in the first open.spotify.com tab. nil if there's no tab or Chrome blocks it.
+    private static func webJS(_ js: String) -> String? {
+        let escaped = js.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        let script = """
+        tell application "Google Chrome"
+          repeat with w in windows
+            repeat with t in tabs of w
+              if URL of t contains "open.spotify.com" then return execute t javascript "\(escaped)"
+            end repeat
+          end repeat
+        end tell
+        """
+        return run(script)?.stringValue
     }
 
     private static var artCache: [String: String] = [:]

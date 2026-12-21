@@ -16,7 +16,7 @@ Three small native macOS apps built around the Liquid Glass look of macOS 26 and
   <img src="docs/screenshots/notchhub-focus.png" width="49%" alt="Notch Hub, Focus tab">
 </p>
 
-- **Now Playing:** artwork and controls for Music, the Spotify app and the Spotify web player in Chrome, with a small equalizer beside the notch while music plays. For the web player, song and artist come from the tab title, play state and controls from macOS Now Playing (through a tiny helper loaded by the system Perl, because macOS 15.4+ blocks ordinary apps from it), and artwork from the iTunes Search API.
+- **Now Playing:** artwork and controls for Music, the Spotify app and the Spotify web player in Chrome, with a small equalizer beside the notch while music plays. The Spotify desktop app gets full controls. For the web player, song and artist come from the tab title, play state from macOS Now Playing (through a tiny helper loaded by the system Perl, because macOS 15.4+ blocks ordinary apps from it) and artwork from the iTunes Search API. Its buttons only work if Chrome's View → Developer → Allow JavaScript from Apple Events is on; otherwise they bring Spotify to the front.
 - **Shelf:** drag files onto the notch to hold them, then drag them out later. AirDrop and Show in Finder buttons included.
 - **Clipboard:** your last 20 copies (text, links, images, files). Kept in memory only; items marked concealed by password managers are skipped.
 - **Focus:** 25/50 minute sessions and 5/15 minute breaks, with a countdown next to the notch.
