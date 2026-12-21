@@ -395,7 +395,7 @@ struct NowPlayingView: View {
                 Artwork(image: media.artwork, size: 136, radius: 18)
                     .shadow(color: .black.opacity(0.5), radius: 12, y: 6)
                 VStack(alignment: .leading, spacing: 4) {
-                    Label(src.rawValue, systemImage: src == .spotify ? "dot.radiowaves.left.and.right" : "music.note")
+                    Label(src.rawValue, systemImage: src == .music ? "music.note" : "dot.radiowaves.left.and.right")
                         .font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.45))
                     Text(media.title.isEmpty ? "Unknown track" : media.title)
                         .font(.system(size: 17, weight: .semibold)).foregroundStyle(.white).lineLimit(1)

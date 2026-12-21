@@ -7,8 +7,14 @@ import Darwin
 
 final class MediaModel: ObservableObject {
     enum Source: String {
-        case music = "Music", spotify = "Spotify"
-        var bundleID: String { self == .music ? "com.apple.Music" : "com.spotify.client" }
+        case music = "Music", spotify = "Spotify", web = "Spotify Web"
+        var bundleID: String {
+            switch self {
+            case .music: return "com.apple.Music"
+            case .spotify: return "com.spotify.client"
+            case .web: return "com.google.Chrome"   // Spotify web player / Chrome web app
+            }
+        }
     }
 
     @Published var source: Source?
@@ -89,14 +95,22 @@ final class MediaModel: ObservableObject {
     func sync() {
         var order: [Source] = []
         if let s = source { order.append(s) }
-        order += [.spotify, .music]
-        guard let src = order.first(where: { Self.isRunning($0) }) else {
+        for s in [Source.spotify, .music, .web] where !order.contains(s) { order.append(s) }
+        let running = order.filter { Self.isRunning($0) }
+        guard !running.isEmpty else {
             if source != nil { clear() }
             return
         }
         let knownKey = artKey
         queue.async { [weak self] in
-            guard let q = Self.query(src) else { return }
+            // First running player that isn't stopped wins; otherwise report the first one as stopped.
+            var picked: (Source, Query)?
+            for s in running {
+                guard let q = Self.query(s) else { continue }
+                if q.state != "stopped" { picked = (s, q); break }
+                if picked == nil { picked = (s, q) }
+            }
+            guard let (src, q) = picked else { return }
             let key = q.title + "|" + q.album
             let needArt = key != knownKey && q.state != "stopped"
             let art = needArt ? Self.artwork(src, url: q.artURL) : nil
@@ -126,7 +140,12 @@ final class MediaModel: ObservableObject {
     private func command(_ verb: String) {
         guard let s = source else { return }
         queue.async { [weak self] in
-            _ = Self.run("tell application \"\(s.rawValue)\" to \(verb)")
+            if s == .web {
+                let code = verb == "playpause" ? 2 : verb == "next track" ? 4 : 5
+                _ = Self.nowPlaying(["NP_MODE": "cmd", "NP_CMD": "\(code)"])
+            } else {
+                _ = Self.run("tell application \"\(s.rawValue)\" to \(verb)")
+            }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self?.sync() }
         }
     }
@@ -157,6 +176,8 @@ final class MediaModel: ObservableObject {
               return {player state as text, name of t, artist of t, album of t, d, player position, ""}
             end tell
             """
+        case .web:
+            return webQuery()
         case .spotify:
             script = """
             tell application "Spotify"
@@ -184,10 +205,69 @@ final class MediaModel: ObservableObject {
         case .music:
             guard let d = run("tell application \"Music\" to get raw data of artwork 1 of current track") else { return nil }
             return NSImage(data: d.data)
-        case .spotify:
+        case .spotify, .web:
             guard let u = URL(string: url), u.scheme == "https", let data = try? Data(contentsOf: u) else { return nil }
             return NSImage(data: data)
         }
+    }
+
+    // MARK: Spotify web player (Chrome)
+
+    /// Song and artist come from the Spotify tab's title ("Song • Artist"), play state from macOS Now Playing.
+    private static func webQuery() -> Query? {
+        let script = """
+        tell application "Google Chrome"
+          repeat with w in windows
+            repeat with t in tabs of w
+              if URL of t contains "open.spotify.com" then return title of t
+            end repeat
+          end repeat
+        end tell
+        return ""
+        """
+        var q = Query()
+        guard let title = run(script)?.stringValue else { return nil }
+        let parts = title.components(separatedBy: " • ")
+        guard parts.count >= 2, !parts[0].isEmpty else { return q } // no track loaded → stopped
+        q.title = parts[0]
+        q.artist = parts[1...].joined(separator: " • ")
+        q.state = nowPlaying(["NP_MODE": "playing"]) == "1" ? "playing" : "paused"
+        q.artURL = webArtworkURL(title: q.title, artist: q.artist)
+        return q
+    }
+
+    private static var artCache: [String: String] = [:]
+
+    /// Album art for the web player, found with Apple's public iTunes Search API (no account needed).
+    private static func webArtworkURL(title: String, artist: String) -> String {
+        let key = title + "|" + artist
+        if let hit = artCache[key] { return hit }
+        var c = URLComponents(string: "https://itunes.apple.com/search")!
+        c.queryItems = [.init(name: "term", value: "\(title) \(artist)"), .init(name: "entity", value: "song"), .init(name: "limit", value: "1")]
+        var found = ""
+        if let u = c.url, let d = try? Data(contentsOf: u),
+           let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+           let r = (j["results"] as? [[String: Any]])?.first, let a = r["artworkUrl100"] as? String {
+            found = a.replacingOccurrences(of: "100x100bb", with: "600x600bb")
+        }
+        artCache[key] = found
+        return found
+    }
+
+    /// Runs the bundled MediaRemote helper through the system Perl (see Helpers/nowplaying.m).
+    private static func nowPlaying(_ env: [String: String]) -> String {
+        guard let lib = Bundle.main.path(forResource: "nowplaying", ofType: "dylib") else { return "" }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
+        p.arguments = ["-e", "use DynaLoader; DynaLoader::dl_load_file($ARGV[0], 0);", lib]
+        p.environment = env
+        let out = Pipe(); p.standardOutput = out; p.standardError = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return "" }
+        let deadline = Date().addingTimeInterval(3)
+        while p.isRunning && Date() < deadline { usleep(20_000) }
+        if p.isRunning { p.terminate(); return "" }
+        return String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     }
 }
 

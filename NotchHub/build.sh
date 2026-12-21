@@ -5,6 +5,7 @@ cd "$(dirname "$0")"
 APP="$HOME/Applications/NotchHub.app"
 mkdir -p build "$APP/Contents/MacOS"
 swiftc -O -parse-as-library -target "$(uname -m)-apple-macos14.0" Sources/*.swift -o build/NotchHub
+mkdir -p "$APP/Contents/Resources" && clang -O2 -dynamiclib -framework Foundation Helpers/nowplaying.m -o "$APP/Contents/Resources/nowplaying.dylib"
 cp build/NotchHub "$APP/Contents/MacOS/NotchHub"
 mkdir -p "$APP/Contents/Resources" && cp AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cat > "$APP/Contents/Info.plist" <<'PLIST'
